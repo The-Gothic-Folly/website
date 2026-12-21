@@ -243,6 +243,8 @@ blockquote cite { display: block; margin-top: 16px; font-style: normal; font-fam
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%) }
 .lb-prev { left: calc(8px + env(safe-area-inset-left, 0px)) } .lb-next { right: calc(8px + env(safe-area-inset-right, 0px)) }
 .lb-close svg, .lb-nav svg { width: 22px; height: 22px }
+.lb-copy { appearance: none; border: 1px solid rgba(241, 238, 232, .28); background: transparent; color: #F1EEE8; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; border-radius: 99px; padding: 6px 14px; cursor: pointer; opacity: .85 }
+.lb-copy:hover { opacity: 1; border-color: rgba(241, 238, 232, .6) }
 
 /* ---------- Progress ---------- */
 .progress { display: flex; flex-direction: column; gap: 10px }
