@@ -47,7 +47,27 @@
       '<img alt=""><video controls muted loop playsinline hidden></video><p></p>' +
       '<button class="lb-nav lb-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
     document.body.appendChild(lb);
-    var img = lb.querySelector("img"), vid = lb.querySelector("video"), cap = lb.querySelector("p"), idx = 0, last = null;
+    var img = lb.querySelector("img"), vid = lb.querySelector("video"), cap = lb.querySelector("p"), idx = 0, last = null, pushed = false;
+    /* Each item gets a shareable link, gallery.html#<file name>, e.g. #dust-walk */
+    var copyBtn = document.createElement("button");
+    copyBtn.type = "button"; copyBtn.className = "lb-copy"; copyBtn.textContent = "Copy link";
+    var copyNote = document.createElement("span"); copyNote.className = "sr-only"; copyNote.setAttribute("aria-live", "polite");
+    lb.insertBefore(copyBtn, lb.querySelector(".lb-next")); lb.appendChild(copyNote);
+    function slug(b) {
+      var f = b.getAttribute("data-video") || (b.querySelector("img") && b.querySelector("img").getAttribute("src")) || "";
+      return f.split("/").pop().replace(/\.[^.]+$/, "");
+    }
+    function indexFromHash() {
+      var h = decodeURIComponent(location.hash.slice(1));
+      if (!h) return -1;
+      for (var i = 0; i < items.length; i++) if (slug(items[i]) === h) return i;
+      return -1;
+    }
+    function baseUrl() { return location.href.split("#")[0]; }
+    function setHash(replace) {
+      var url = baseUrl() + "#" + slug(items[idx]);
+      try { if (replace) history.replaceState(null, "", url); else { history.pushState(null, "", url); pushed = true; } } catch (e) {}
+    }
     function show(i) {
       idx = (i + items.length) % items.length;
       var b = items[idx], v = b.getAttribute("data-video");
@@ -62,18 +82,45 @@
       }
       var fc = b.closest("figure") && b.closest("figure").querySelector("figcaption");
       cap.textContent = fc ? fc.textContent : "";
+      copyBtn.textContent = "Copy link";
     }
-    function close() { vid.pause(); lb.hidden = true; document.body.style.overflow = ""; if (last) last.focus(); }
-    items.forEach(function (b, i) { b.addEventListener("click", function () { last = b; show(i); lb.hidden = false; document.body.style.overflow = "hidden"; lb.querySelector(".lb-close").focus(); }); });
+    function open(i, fromHistory) {
+      if (lb.hidden) { last = items[i]; }
+      show(i); lb.hidden = false; document.body.style.overflow = "hidden"; lb.querySelector(".lb-close").focus();
+      if (!fromHistory) setHash(false);
+    }
+    function hide() { vid.pause(); lb.hidden = true; document.body.style.overflow = ""; if (last) last.focus(); }
+    function close() {
+      if (lb.hidden) return;
+      hide();
+      if (pushed) { pushed = false; history.back(); }
+      else { try { history.replaceState(null, "", baseUrl()); } catch (e) {} }
+    }
+    function step(d) { show(idx + d); setHash(true); }
+    items.forEach(function (b, i) { b.addEventListener("click", function () { open(i); }); });
     lb.querySelector(".lb-close").addEventListener("click", close);
-    lb.querySelector(".lb-prev").addEventListener("click", function () { show(idx - 1); });
-    lb.querySelector(".lb-next").addEventListener("click", function () { show(idx + 1); });
+    lb.querySelector(".lb-prev").addEventListener("click", function () { step(-1); });
+    lb.querySelector(".lb-next").addEventListener("click", function () { step(1); });
+    copyBtn.addEventListener("click", function () {
+      var url = baseUrl() + "#" + slug(items[idx]);
+      function done() { copyBtn.textContent = "Link copied"; copyNote.textContent = "Link copied"; setTimeout(function () { copyNote.textContent = ""; }, 2000); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt("Copy this link:", url); });
+      else window.prompt("Copy this link:", url);
+    });
     lb.addEventListener("click", function (e) { if (e.target === lb) close(); });
     lb.addEventListener("keydown", function (e) {
       if (e.key === "Escape") close();
-      else if (e.key === "ArrowLeft") show(idx - 1);
-      else if (e.key === "ArrowRight") show(idx + 1);
+      else if (e.key === "ArrowLeft") step(-1);
+      else if (e.key === "ArrowRight") step(1);
     });
+    window.addEventListener("popstate", function () {
+      var i = indexFromHash();
+      if (i >= 0) { pushed = false; open(i, true); }
+      else if (!lb.hidden) { pushed = false; hide(); }
+    });
+    /* Opened from a shared link: show that item straight away */
+    var start = indexFromHash();
+    if (start >= 0) { last = items[start]; open(start, true); }
   }
 
   /* Press filters */
